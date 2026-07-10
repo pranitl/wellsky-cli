@@ -1,0 +1,39 @@
+{
+  "manifest_version": "0.3",
+  "name": "wellsky-pp-mcp",
+  "display_name": "Wellsky Personal Care",
+  "version": "0.1.0",
+  "description": "A deliberately narrow, read-only contract for an authenticated WellSky Personal Care dashboard.",
+  "author": {
+    "name": "CLI Printing Press"
+  },
+  "license": "Apache-2.0",
+  "server": {
+    "type": "binary",
+    "entry_point": "bin/wellsky-pp-mcp",
+    "mcp_config": {
+      "command": "${__dirname}/bin/wellsky-pp-mcp",
+      "args": [],
+      "env": {
+        "WELLSKY_SESSION_COOKIE": "${user_config.wellsky_session_cookie}"
+      }
+    }
+  },
+  "user_config": {
+    "wellsky_session_cookie": {
+      "type": "string",
+      "title": "WELLSKY_SESSION_COOKIE",
+      "description": "Sets WELLSKY_SESSION_COOKIE for the Wellsky Personal Care MCP server.",
+      "sensitive": true,
+      "required": true
+    }
+  },
+  "compatibility": {
+    "claude_desktop": ">=1.0.0",
+    "platforms": [
+      "darwin",
+      "linux",
+      "win32"
+    ]
+  }
+}

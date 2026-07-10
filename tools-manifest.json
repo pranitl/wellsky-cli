@@ -1,0 +1,85 @@
+{
+  "api_name": "wellsky",
+  "base_url": "https://flhcbostonnwma.clearcareonline.com",
+  "description": "A deliberately narrow, read-only contract for an authenticated WellSky Personal Care dashboard.",
+  "mcp_ready": "full",
+  "http_transport": "browser-chrome-h2",
+  "auth": {
+    "type": "api_key",
+    "header": "sessionid",
+    "in": "cookie",
+    "env_vars": [
+      "WELLSKY_SESSION_COOKIE"
+    ],
+    "env_var_specs": [
+      {
+        "name": "WELLSKY_SESSION_COOKIE",
+        "kind": "harvested",
+        "required": true,
+        "sensitive": true,
+        "inferred": true
+      }
+    ]
+  },
+  "required_headers": [],
+  "tools": [
+    {
+      "name": "caregivers_get",
+      "description": "Read an individual caregiver record. Required: caregiverId.",
+      "method": "GET",
+      "path": "/caregivers/{caregiverId}/",
+      "params": [
+        {
+          "name": "caregiverId",
+          "type": "int",
+          "location": "path",
+          "description": "Caregiver id",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "clients_get",
+      "description": "Read an individual client record. Required: clientId.",
+      "method": "GET",
+      "path": "/clients/{clientId}/",
+      "params": [
+        {
+          "name": "clientId",
+          "type": "int",
+          "location": "path",
+          "description": "Client id",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "dashboard_get",
+      "description": "Read dashboard tasks, care alerts, open shifts, and recent items.",
+      "method": "GET",
+      "path": "/dashboard/",
+      "params": []
+    },
+    {
+      "name": "dashboard_get-daily-caregiver-live-view",
+      "description": "Read the daily caregiver live view.",
+      "method": "GET",
+      "path": "/dashboard/live/caregivers/",
+      "params": []
+    },
+    {
+      "name": "dashboard_get-daily-client-live-view",
+      "description": "Read the daily client live view.",
+      "method": "GET",
+      "path": "/dashboard/live/",
+      "params": []
+    },
+    {
+      "name": "scheduling_list-open-shifts",
+      "description": "Read open shifts.",
+      "method": "GET",
+      "path": "/scheduling/open-shifts/",
+      "params": []
+    }
+  ]
+}

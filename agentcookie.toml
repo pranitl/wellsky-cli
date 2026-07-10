@@ -1,0 +1,16 @@
+# agentcookie.toml: secrets-bus adoption manifest v2
+# See docs/spec-agentcookie-secrets-bus-v2-adoption.md
+schema_version = 2
+name = "wellsky-pp-cli"
+display_name = "Wellsky Personal Care"
+description = "A deliberately narrow, read-only contract for an authenticated WellSky Personal Care dashboard."
+project_kind = "cli"
+
+[secrets.file]
+path = "~/.config/wellsky-pp-cli/config.toml"
+
+[sync]
+default = false
+
+[sync.keys]
+WELLSKY_SESSION_COOKIE = true

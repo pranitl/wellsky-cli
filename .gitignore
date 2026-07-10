@@ -1,0 +1,16 @@
+# Local builds and generated release artifacts
+/bin/
+/build/
+/dist/
+
+# Runtime state and credentials
+*.db
+*.sqlite
+*.sqlite3
+credentials.toml
+config.toml
+.env
+.env.*
+
+# OS/editor files
+.DS_Store

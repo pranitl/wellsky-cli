@@ -1,0 +1,51 @@
+version: 2
+project_name: wellsky-pp-cli
+changelog:
+  disable: true
+builds:
+  - id: wellsky-pp-cli
+    main: ./cmd/wellsky-pp-cli
+    binary: wellsky-pp-cli
+    env:
+      - CGO_ENABLED=0
+    ldflags:
+      - -s -w -X wellsky-pp-cli/internal/cli.version={{ .Version }}
+    targets:
+      - darwin_amd64
+      - darwin_arm64
+      - linux_amd64
+      - linux_arm64
+      - windows_amd64
+      - windows_arm64
+  - id: wellsky-pp-mcp
+    main: ./cmd/wellsky-pp-mcp
+    binary: wellsky-pp-mcp
+    env:
+      - CGO_ENABLED=0
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    targets:
+      - darwin_amd64
+      - darwin_arm64
+      - linux_amd64
+      - linux_arm64
+      - windows_amd64
+      - windows_arm64
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+checksum:
+  name_template: checksums.txt
+brews:
+  - name: wellsky-pp-cli
+    repository:
+      owner: pranitl
+      name: homebrew-tap
+    homepage: "https://github.com/pranitl/wellsky-pp-cli"
+    description: "A deliberately narrow, read-only contract for an authenticated WellSky Personal Care dashboard."
+    install: |
+      bin.install "wellsky-pp-cli"
+      bin.install "wellsky-pp-mcp"

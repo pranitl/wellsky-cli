@@ -1,0 +1,102 @@
+openapi: 3.0.3
+info:
+  title: WellSky Personal Care read-only dashboard surface
+  version: 0.1.0
+  description: |
+    A deliberately narrow, read-only contract for an authenticated WellSky
+    Personal Care dashboard. Responses are server-rendered HTML; the generated
+    client must never issue a non-GET request.
+servers:
+  - url: https://flhcbostonnwma.clearcareonline.com
+security:
+  - sessionCookie: []
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: sessionid
+      description: Session cookie supplied at runtime only; never persist it.
+  schemas:
+    HtmlPage:
+      type: string
+      description: Authenticated WellSky server-rendered HTML.
+paths:
+  /dashboard/:
+    get:
+      operationId: getDashboard
+      summary: Read dashboard tasks, care alerts, open shifts, and recent items
+      responses:
+        '200':
+          description: Dashboard HTML
+          content:
+            text/html:
+              schema:
+                $ref: '#/components/schemas/HtmlPage'
+  /dashboard/live/:
+    get:
+      operationId: getDailyClientLiveView
+      summary: Read the daily client live view
+      responses:
+        '200':
+          description: Live-view HTML
+          content:
+            text/html:
+              schema:
+                $ref: '#/components/schemas/HtmlPage'
+  /dashboard/live/caregivers/:
+    get:
+      operationId: getDailyCaregiverLiveView
+      summary: Read the daily caregiver live view
+      responses:
+        '200':
+          description: Live-view HTML
+          content:
+            text/html:
+              schema:
+                $ref: '#/components/schemas/HtmlPage'
+  /scheduling/open-shifts/:
+    get:
+      operationId: listOpenShifts
+      summary: Read open shifts
+      responses:
+        '200':
+          description: Open-shifts HTML
+          content:
+            text/html:
+              schema:
+                $ref: '#/components/schemas/HtmlPage'
+  /clients/{clientId}/:
+    get:
+      operationId: getClient
+      summary: Read an individual client record
+      parameters:
+        - name: clientId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Client HTML
+          content:
+            text/html:
+              schema:
+                $ref: '#/components/schemas/HtmlPage'
+  /caregivers/{caregiverId}/:
+    get:
+      operationId: getCaregiver
+      summary: Read an individual caregiver record
+      parameters:
+        - name: caregiverId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Caregiver HTML
+          content:
+            text/html:
+              schema:
+                $ref: '#/components/schemas/HtmlPage'
