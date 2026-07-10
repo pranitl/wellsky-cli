@@ -5,6 +5,32 @@ WellSky Personal Care dashboard. It was generated with
 [CLI Printing Press](https://github.com/mvanhorn/cli-printing-press) from the
 authenticated dashboard's observed read routes.
 
+## From clone to first query
+
+Prerequisites:
+
+- Go 1.26.5 or newer
+- A WellSky Personal Care account that can access the Boston NW dashboard
+- Network access to `flhcbostonnwma.clearcareonline.com`
+
+Clone the public repository, build the CLI, and verify the binary:
+
+```bash
+git clone https://github.com/pranitl/wellsky-cli.git
+cd wellsky-cli
+go build -o bin/wellsky-cli ./cmd/wellsky-pp-cli
+./bin/wellsky-cli version
+```
+
+Run a credential-free preview to confirm the command surface is working:
+
+```bash
+./bin/wellsky-cli --json --dry-run analytics receivables by-client
+```
+
+The binary is intentionally built locally and is not checked into Git. To
+rebuild after pulling updates, run the `go build` command again.
+
 ## Safety model
 
 - Only dashboard/search `GET` routes and read-only WellSky report-generation
@@ -19,52 +45,60 @@ authenticated dashboard's observed read routes.
   and every other mutating surface. Billing, receivables, profitability, and
   care-log commands are report reads only.
 
-## Build
-
-```bash
-go build -o wellsky-cli ./cmd/wellsky-pp-cli
-```
-
 ## Authentication
 
 Every command can establish a fresh in-memory WellSky session with the
 operator's own credentials. Nothing is saved after the command exits.
 
 ```bash
-printf '%s\n' "$WELLSKY_PASSWORD" | ./wellsky-cli \
-  --username "$WELLSKY_USERNAME" --password-stdin auth login
+export WELLSKY_USERNAME='your-wellsky-username'
+read -r -s -p 'WellSky password: ' WELLSKY_PASSWORD
+printf '\n'
+printf '%s\n' "$WELLSKY_PASSWORD" | ./bin/wellsky-cli \
+  --username "$WELLSKY_USERNAME" --password-stdin auth login --json
+unset WELLSKY_PASSWORD
 ```
 
-For a one-off read, use the same flags on that command:
+The password is read interactively, piped over standard input, and then
+removed from the shell environment. Do not replace this with a password in a
+command-line argument. For a one-off read, authenticate and query in the same
+way:
 
 ```bash
-printf '%s\n' "$WELLSKY_PASSWORD" | ./wellsky-cli \
-  --username "$WELLSKY_USERNAME" --password-stdin dashboard summary
+read -r -s -p 'WellSky password: ' WELLSKY_PASSWORD
+printf '\n'
+printf '%s\n' "$WELLSKY_PASSWORD" | ./bin/wellsky-cli \
+  --username "$WELLSKY_USERNAME" --password-stdin --json dashboard summary
+unset WELLSKY_PASSWORD
 ```
 
 `--password-stdin` prevents the password from appearing in shell history or
 process listings. The alternative `WELLSKY_SESSION_COOKIE` is still supported
-for a temporary pre-authenticated session.
+for a temporary pre-authenticated session; provide only its value through the
+current process environment and never commit it.
 
 Use `--dry-run --json` to preview any report command without signing in or
 sending a request.
 
+If `./bin/wellsky-cli` is not convenient, copy it to a directory on `PATH`
+under a name such as `wellsky-cli` and invoke that path instead.
+
 ## Commands
 
 ```text
-wellsky-cli auth login                 Verify first-time credentials
-wellsky-cli dashboard summary          Tasks, alert count, and open-shift count
-wellsky-cli dashboard alerts --limit 25
-wellsky-cli open-shifts                Dashboard open-shift list
-wellsky-cli find "John"                Matching client and caregiver names with IDs
-wellsky-cli hours weekly                Completed and scheduled caregiver hours
-wellsky-cli analytics coverage future   Future scheduled hours by client
-wellsky-cli analytics authorizations utilization
-wellsky-cli analytics billing services
-wellsky-cli analytics receivables by-client
-wellsky-cli analytics profitability clients
-wellsky-cli analytics care logs
-wellsky-cli analytics care unsigned-logs
+./bin/wellsky-cli auth login                 Verify first-time credentials
+./bin/wellsky-cli dashboard summary          Tasks, alert count, and open-shift count
+./bin/wellsky-cli dashboard alerts --limit 25
+./bin/wellsky-cli open-shifts                Dashboard open-shift list
+./bin/wellsky-cli find "John"                Matching client and caregiver names with IDs
+./bin/wellsky-cli hours weekly                Completed and scheduled caregiver hours
+./bin/wellsky-cli analytics coverage future   Future scheduled hours by client
+./bin/wellsky-cli analytics authorizations utilization
+./bin/wellsky-cli analytics billing services
+./bin/wellsky-cli analytics receivables by-client
+./bin/wellsky-cli analytics profitability clients
+./bin/wellsky-cli analytics care logs
+./bin/wellsky-cli analytics care unsigned-logs
 ```
 
 `find` is the human-friendly path to IDs: it returns every matching person,
@@ -80,11 +114,27 @@ addresses, phone numbers, emails, task text, and free-form care-note text.
 Useful questions now map directly to commands:
 
 ```text
-How many caregiver hours were completed this week?    hours weekly
-Which clients have the most future scheduled hours?   analytics coverage future
+How many caregiver hours were completed this week?     hours weekly
+Which clients have the most future scheduled hours?    analytics coverage future
 Which authorizations have remaining hours?             analytics authorizations utilization
-What receivables are outstanding by client?             analytics receivables by-client
+What receivables are outstanding by client?            analytics receivables by-client
 What is bill/pay/profit by client?                      analytics profitability clients
-Which billing services need attention?                  analytics billing services
+Which billing services need attention?                 analytics billing services
 Which care logs are unsigned or incomplete?             analytics care unsigned-logs
 ```
+
+## Troubleshooting
+
+- `go: go.mod requires go >= 1.26.5`: install a current Go release and rerun
+  the build command.
+- Authentication errors: confirm the account can sign in to the WellSky site,
+  then retry with the password supplied through `--password-stdin`. The CLI
+  does not reuse a browser profile or save a session.
+- Empty report results: check the `--period` value and treat an empty report as
+  “no matching rows,” not as proof that a metric is zero.
+- Need the available flags or exact command shape: run
+  `./bin/wellsky-cli --help` or append `--help` to a command.
+
+All requests are live and read-only. The CLI does not provide commands for
+editing schedules, care logs, billing records, clients, caregivers, or other
+WellSky data.
