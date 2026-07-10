@@ -14,6 +14,7 @@ require modernc.org/sqlite v1.37.0
 require (
 	github.com/enetx/http v1.0.28
 	github.com/mark3labs/mcp-go v0.47.0
+	golang.org/x/net v0.55.0
 )
 
 // Floor x/sys above the vulnerable v0.31.0. It is pulled only transitively
@@ -48,7 +49,6 @@ require (
 	github.com/wzshiming/socks5 v0.7.0 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	golang.org/x/exp v0.0.0-20250305212735-054e65f0b394 // indirect
-	golang.org/x/net v0.55.0 // indirect
 	golang.org/x/text v0.38.0 // indirect
 	modernc.org/libc v1.62.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect

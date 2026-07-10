@@ -38,31 +38,46 @@ rebuild after pulling updates, run the `go build` command again.
   it does not create or change a business record.
 - The CLI always reads live; it does not write a response cache or SQLite data
   store.
-- It accepts authentication only through the current process environment. It
-  does not read browser profiles, write config files, or offer a credential-save
-  command.
+- Authentication can come from the current process environment or an explicit
+  `auth login --save` flow. Saved credentials are written as plaintext TOML
+  with mode `0600` to the local credentials directory, never to GitHub.
 - It intentionally excludes scheduling changes, tasks, payroll, documents,
   and every other mutating surface. Billing, receivables, profitability, and
   care-log commands are report reads only.
 
 ## Authentication
 
-Every command can establish a fresh in-memory WellSky session with the
-operator's own credentials. Nothing is saved after the command exits.
+Every command can establish a WellSky session with the operator's own
+credentials. By default, credentials are used only for the current command.
+Use `auth login --save` when you want later commands to reuse them.
 
 ```bash
 export WELLSKY_USERNAME='your-wellsky-username'
 read -r -s -p 'WellSky password: ' WELLSKY_PASSWORD
 printf '\n'
 printf '%s\n' "$WELLSKY_PASSWORD" | ./bin/wellsky-cli \
-  --username "$WELLSKY_USERNAME" --password-stdin auth login --json
+  --username "$WELLSKY_USERNAME" --password-stdin auth login --save --json
 unset WELLSKY_PASSWORD
 ```
 
-The password is read interactively, piped over standard input, and then
-removed from the shell environment. Do not replace this with a password in a
-command-line argument. For a one-off read, authenticate and query in the same
-way:
+The successful save response includes the local credentials-file path. The
+password is read interactively, piped over standard input, and then removed
+from the shell environment. Do not replace this with a password in a
+command-line argument. After saving, check availability and run commands
+without re-entering credentials:
+
+```bash
+./bin/wellsky-cli auth status --json
+./bin/wellsky-cli --json dashboard summary
+```
+
+To remove the saved username and password:
+
+```bash
+./bin/wellsky-cli auth logout
+```
+
+For a one-off read without saving, authenticate and query in the same way:
 
 ```bash
 read -r -s -p 'WellSky password: ' WELLSKY_PASSWORD
@@ -77,6 +92,17 @@ process listings. The alternative `WELLSKY_SESSION_COOKIE` is still supported
 for a temporary pre-authenticated session; provide only its value through the
 current process environment and never commit it.
 
+By default, the saved file lives in the platform data directory. If you
+intentionally want it beside this clone, set the ignored data directory before
+the save and on future invocations:
+
+```bash
+export WELLSKY_DATA_DIR="$PWD/.wellsky-data"
+```
+
+That directory is Git-ignored, but its credentials are still plaintext. Use
+this only on a machine and filesystem you trust.
+
 Use `--dry-run --json` to preview any report command without signing in or
 sending a request.
 
@@ -87,6 +113,9 @@ under a name such as `wellsky-cli` and invoke that path instead.
 
 ```text
 ./bin/wellsky-cli auth login                 Verify first-time credentials
+./bin/wellsky-cli auth login --save          Verify and save local credentials
+./bin/wellsky-cli auth status                Check credential availability
+./bin/wellsky-cli auth logout                Remove saved username/password
 ./bin/wellsky-cli dashboard summary          Tasks, alert count, and open-shift count
 ./bin/wellsky-cli dashboard alerts --limit 25
 ./bin/wellsky-cli open-shifts                Dashboard open-shift list
@@ -129,7 +158,9 @@ Which care logs are unsigned or incomplete?             analytics care unsigned-
   the build command.
 - Authentication errors: confirm the account can sign in to the WellSky site,
   then retry with the password supplied through `--password-stdin`. The CLI
-  does not reuse a browser profile or save a session.
+  does not reuse a browser profile. If you used `auth login --save`, check
+  `auth status --json` and retry; otherwise the command needs runtime
+  credentials.
 - Empty report results: check the `--period` value and treat an empty report as
   “no matching rows,” not as proof that a metric is zero.
 - Need the available flags or exact command shape: run

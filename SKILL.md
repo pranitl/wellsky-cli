@@ -22,8 +22,9 @@ Use `--json` for automation. Use `--agent` when compact JSON is preferred.
 
 ## Authenticate safely
 
-The CLI authenticates only for the current command. It never saves a password,
-session cookie, response cache, or local database.
+The CLI authenticates for the current command by default. It never saves a
+response cache or local database. Credentials may be persisted only through
+the explicit `auth login --save` flow in the local plaintext credentials file.
 
 - Pass the username with `--username` or `WELLSKY_USERNAME`.
 - Pass the password only through standard input with `--password-stdin`.
@@ -36,8 +37,15 @@ Verify a new credential pair without retrieving business data:
 
 ```bash
 printf '%s\n' "$WELLSKY_PASSWORD" | wellsky-cli \
-  --username "$WELLSKY_USERNAME" --password-stdin auth login --json
+  --username "$WELLSKY_USERNAME" --password-stdin auth login --save --json
 ```
+
+After saving, use `wellsky-cli auth status --json` to confirm availability,
+run commands without `WELLSKY_*` variables, and use `wellsky-cli auth logout`
+to remove the saved username/password. The file is outside the repository by
+default, uses private `0600` permissions, and is plaintext by design. Set
+`WELLSKY_DATA_DIR` to an ignored directory beside a clone only when that
+transportable behavior is intentional.
 
 For a credential-free preview of any report command, use:
 

@@ -63,9 +63,8 @@ func RootCmd() *cobra.Command {
 }
 
 // Execute runs the CLI in non-interactive mode: never prompts, all values via flags or stdin.
-// This restricted CLI deliberately performs no invocation journaling or
-// learning-store writes. It is live-only: credentials and response data stay
-// in memory for the lifetime of a single command.
+// This restricted CLI performs no invocation journaling or response-data
+// writes. Credential persistence is explicit and limited to auth login --save.
 func Execute() (retErr error) {
 	var flags rootFlags
 	rootCmd := newRootCmd(&flags)
@@ -161,8 +160,8 @@ func newRootCmd(flags *rootFlags) *cobra.Command {
 		Short: "Read approved WellSky Personal Care views",
 		Long: `Read approved WellSky Personal Care views.
 
-This first release is live-only and read-only. It never saves credentials or
-response data locally.`,
+This release is live-only and read-only. It never saves response data locally.
+Credentials are saved only when auth login --save is explicitly requested.`,
 		SilenceUsage: true,
 		Version:      version,
 	}
@@ -431,9 +430,14 @@ func ExitCode(err error) int {
 }
 
 func (f *rootFlags) newClient() (*client.Client, error) {
+	c, _, _, _, err := f.newAuthenticatedClient(context.Background())
+	return c, err
+}
+
+func (f *rootFlags) newAuthenticatedClient(ctx context.Context) (*client.Client, *config.Config, string, string, error) {
 	cfg, err := config.Load(f.configPath)
 	if err != nil {
-		return nil, configErr(err)
+		return nil, nil, "", "", configErr(err)
 	}
 	if f.username != "" {
 		cfg.Username = f.username
@@ -441,7 +445,7 @@ func (f *rootFlags) newClient() (*client.Client, error) {
 	if f.passwordStdin {
 		password, err := io.ReadAll(io.LimitReader(os.Stdin, 64*1024))
 		if err != nil {
-			return nil, authErr(fmt.Errorf("reading password: %w", err))
+			return nil, nil, "", "", authErr(fmt.Errorf("reading password: %w", err))
 		}
 		cfg.Password = strings.TrimSpace(string(password))
 	}
@@ -449,18 +453,18 @@ func (f *rootFlags) newClient() (*client.Client, error) {
 	c.DryRun = f.dryRun
 	c.NoCache = true
 	if f.dryRun {
-		return c, nil
+		return c, cfg, cfg.Username, cfg.Password, nil
 	}
 	if cfg.Username != "" {
-		if err := c.Login(context.Background(), cfg.Username, cfg.Password); err != nil {
-			return nil, authErr(err)
+		if err := c.Login(ctx, cfg.Username, cfg.Password); err != nil {
+			return nil, nil, "", "", authErr(err)
 		}
-		return c, nil
+		return c, cfg, cfg.Username, cfg.Password, nil
 	}
 	if cfg.AuthHeader() == "" {
-		return nil, authErr(fmt.Errorf("authenticate with WELLSKY_SESSION_COOKIE or --username plus --password-stdin"))
+		return nil, nil, "", "", authErr(fmt.Errorf("authenticate with WELLSKY_SESSION_COOKIE or --username plus --password-stdin, or run auth login --save"))
 	}
-	return c, nil
+	return c, cfg, "", "", nil
 }
 
 func (f *rootFlags) printJSON(w *cobra.Command, v any) error {

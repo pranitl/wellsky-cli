@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"golang.org/x/net/html"
+	"wellsky-pp-cli/internal/config"
 )
 
 type personMatch struct {
@@ -147,17 +148,55 @@ func newFindCmd(flags *rootFlags) *cobra.Command {
 
 func newRuntimeAuthCmd(flags *rootFlags) *cobra.Command {
 	cmd := &cobra.Command{Use: "auth", Aliases: []string{"onboard"}, Short: "Verify first-time WellSky sign-in"}
-	cmd.AddCommand(&cobra.Command{
+	var save bool
+	login := &cobra.Command{
 		Use:   "login",
-		Short: "Sign in for this command only; credentials are not stored",
+		Short: "Sign in and optionally save username/password locally",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if flags.dryRun {
 				return printWellSkyValue(cmd, flags, map[string]bool{"dry_run": true}, nil, nil)
 			}
-			if _, err := flags.newClient(); err != nil {
+			_, _, username, password, err := flags.newAuthenticatedClient(cmd.Context())
+			if err != nil {
 				return err
 			}
-			return printWellSkyValue(cmd, flags, map[string]bool{"authenticated": true}, []string{"AUTHENTICATED"}, [][]string{{"true"}})
+			result := map[string]any{"authenticated": true, "saved": false}
+			if save {
+				if err := config.SaveLogin(username, password); err != nil {
+					return configErr(fmt.Errorf("saving credentials: %w", err))
+				}
+				path, _ := config.SavedCredentialsPath()
+				result["saved"] = true
+				result["credentials_file"] = path
+			}
+			return printWellSkyValue(cmd, flags, result, []string{"AUTHENTICATED", "SAVED"}, [][]string{{"true", fmt.Sprint(result["saved"])}})
+		},
+	}
+	login.Flags().BoolVar(&save, "save", false, "Save the username and password to the local credentials file")
+	cmd.AddCommand(login)
+	cmd.AddCommand(&cobra.Command{
+		Use:   "status",
+		Short: "Show whether credentials are available (not whether login is valid)",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			cfg, err := config.Load(flags.configPath)
+			if err != nil {
+				return configErr(err)
+			}
+			present := cfg.Username != "" && cfg.Password != ""
+			if cfg.AuthHeader() != "" {
+				present = true
+			}
+			return printWellSkyValue(cmd, flags, map[string]any{"credentials_present": present, "source": cfg.AuthSource}, []string{"CREDENTIALS", "SOURCE"}, [][]string{{fmt.Sprint(present), cfg.AuthSource}})
+		},
+	})
+	cmd.AddCommand(&cobra.Command{
+		Use:   "logout",
+		Short: "Remove saved username/password from the local credentials file",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := config.ClearLogin(); err != nil {
+				return configErr(fmt.Errorf("clearing saved credentials: %w", err))
+			}
+			return printWellSkyValue(cmd, flags, map[string]bool{"cleared": true}, []string{"CLEARED"}, [][]string{{"true"}})
 		},
 	})
 	return cmd

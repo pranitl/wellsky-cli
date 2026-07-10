@@ -48,9 +48,8 @@ func Load(configPath string) (*Config, error) {
 		BaseURL: "https://flhcbostonnwma.clearcareonline.com",
 	}
 
-	// This first release accepts credentials only from the current process
-	// environment. Do not read or write credential/config files for an
-	// authenticated care-management system.
+	// Credentials may come from the current process environment or the
+	// explicitly opt-in local credentials file. Response data is never cached.
 	if v := os.Getenv("WELLSKY_SESSION_COOKIE"); v != "" {
 		cfg.WellskySessionCookie = v
 		cfg.AuthSource = "env:WELLSKY_SESSION_COOKIE"
@@ -65,6 +64,30 @@ func Load(configPath string) (*Config, error) {
 	}
 	if v := os.Getenv("WELLSKY_PASSWORD"); v != "" {
 		cfg.Password = v
+	}
+	// A session cookie is authoritative for this invocation. Otherwise, load
+	// the optional saved username/password so subsequent commands work without
+	// re-exporting credentials. LoadCredentials is fail-soft when no file
+	// exists, and the file is written with private permissions by SaveLogin.
+	if os.Getenv("WELLSKY_SESSION_COOKIE") == "" {
+		if saved, ok, _ := cliutil.LoadCredentials(); ok {
+			if cfg.AuthHeaderVal == "" {
+				cfg.AuthHeaderVal = saved.AuthHeaderVal
+			}
+			if cfg.WellskySessionCookie == "" {
+				cfg.WellskySessionCookie = saved.WellskySessionCookie
+			}
+			if cfg.Username == "" {
+				cfg.Username = saved.Username
+			}
+			if cfg.Password == "" {
+				cfg.Password = saved.Password
+			}
+			if cfg.AuthSource == "" && (saved.Username != "" || saved.Password != "") {
+				cfg.AuthSource = "credentials file"
+				cfg.CredentialSource = "credentials file"
+			}
+		}
 	}
 	return cfg, nil
 
@@ -179,6 +202,50 @@ func Load(configPath string) (*Config, error) {
 		cfg.BaseURL = v
 	}
 	return cfg, nil
+}
+
+// SaveLogin persists the WellSky username and password in the local
+// credentials file. The file is outside the repository by default and is
+// written atomically with mode 0600. Callers must opt in by invoking the auth
+// save flow; ordinary commands never write credentials.
+func SaveLogin(username, password string) error {
+	if strings.TrimSpace(username) == "" || password == "" {
+		return fmt.Errorf("username and password are required")
+	}
+	creds, ok, err := cliutil.LoadCredentials()
+	if err != nil {
+		return err
+	}
+	if !ok || creds == nil {
+		creds = &cliutil.Credentials{}
+	}
+	creds.Username = strings.TrimSpace(username)
+	creds.Password = password
+	return cliutil.SaveCredentials(creds)
+}
+
+// ClearLogin removes only the saved username/password, preserving any other
+// credential fields owned by the generated config machinery.
+func ClearLogin() error {
+	creds, ok, err := cliutil.LoadCredentials()
+	if err != nil {
+		return err
+	}
+	if !ok || creds == nil {
+		return nil
+	}
+	creds.Username = ""
+	creds.Password = ""
+	if !creds.HasValues() {
+		return cliutil.RemoveCredentials()
+	}
+	return cliutil.SaveCredentials(creds)
+}
+
+// SavedCredentialsPath returns the path used by the opt-in local credentials
+// file without exposing its contents.
+func SavedCredentialsPath() (string, error) {
+	return cliutil.CredentialsFilePath()
 }
 
 func resolveConfigPath(configPath string) (string, bool, error) {

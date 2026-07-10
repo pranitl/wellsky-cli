@@ -23,6 +23,8 @@ var (
 
 type Credentials struct {
 	AuthHeaderVal        string    `toml:"auth_header,omitempty"`
+	Username             string    `toml:"username,omitempty"`
+	Password             string    `toml:"password,omitempty"`
 	AccessToken          string    `toml:"access_token,omitempty"`
 	RefreshToken         string    `toml:"refresh_token,omitempty"`
 	TokenExpiry          time.Time `toml:"token_expiry,omitempty"`
@@ -77,6 +79,8 @@ func (c *Credentials) HasValues() bool {
 		return false
 	}
 	return c.AuthHeaderVal != "" ||
+		c.Username != "" ||
+		c.Password != "" ||
 		c.AccessToken != "" ||
 		c.RefreshToken != "" ||
 		c.ClientID != "" ||

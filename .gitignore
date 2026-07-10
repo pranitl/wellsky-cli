@@ -2,6 +2,7 @@
 /bin/
 /build/
 /dist/
+/.wellsky-data/
 
 # Runtime state and credentials
 *.db
