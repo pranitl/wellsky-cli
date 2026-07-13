@@ -1,66 +1,22 @@
-# Wellsky Printed CLI Agent Guide
+# AGENTS.md — Wellsky Printed CLI
 
-This directory is a generated `wellsky-pp-cli` printed CLI. It was produced by [CLI Printing Press](https://github.com/mvanhorn/cli-printing-press), so treat systemic fixes as upstream Printing Press fixes first. Keep local edits narrow and document why a generated-tree patch belongs here.
+This is generated `wellsky-pp-cli` output from [CLI Printing Press](https://github.com/mvanhorn/cli-printing-press). Prefer systemic fixes upstream; keep a local generated-tree patch narrow, justified, and durable across reprints.
 
-## Local Operating Contract
+## Runtime-first work
 
-Start by asking the generated CLI for current runtime truth:
+- Start unfamiliar work with `wellsky-pp-cli doctor --json` and `wellsky-pp-cli agent-context --pretty`.
+- Discover the current command surface through `wellsky-pp-cli which "<capability>" --json` and `wellsky-pp-cli <command> --help`; do not rely on copied command lists.
+- Use `--agent` for structured, non-interactive CLI automation. Before a potentially mutating remote command, inspect help and prefer its dry-run mode when available.
+- Use `--yes --no-input` only after the target, arguments, and side effects are clear.
 
-```bash
-wellsky-pp-cli doctor --json
-wellsky-pp-cli agent-context --pretty
-```
+## Learning loop
 
-Use runtime discovery instead of relying on a copied command list:
+- Use `recall` when a previous local learning is likely to save material discovery work. Treat candidates as hypotheses that need their documented trial-and-confirm sequence.
+- Local learning writes (`teach`, confirmations, playbook changes) are optional workflow state, not an unconditional background action. Do not teach queries containing personal or customer identifiers, and ask before enabling sustained learning for a task.
+- Use `--no-learn` or `WELLSKY_NO_LEARN=true` when deterministic behavior matters.
 
-```bash
-wellsky-pp-cli which "<capability>" --json
-wellsky-pp-cli <command> --help
-```
+## Generated-tree and release rules
 
-Add `--agent` to command invocations for JSON, compact output, non-interactive defaults, no color, and confirmation-safe scripting:
-
-```bash
-wellsky-pp-cli <command> --agent
-```
-
-Before running an unfamiliar command that may mutate remote state, inspect its help and prefer a dry run:
-
-```bash
-wellsky-pp-cli <command> --help
-wellsky-pp-cli <command> --dry-run --agent
-```
-
-Use `--yes --no-input` only after the target, arguments, and side effects are clear.
-
-## Self-Learning Loop
-
-This CLI ships a self-capturing teach/recall loop backed by the local SQLite store. The CLI journals every invocation, derives `flag_alias` candidates from failed-flag + corrected-retry pairs, and synthesizes a playbook candidate when a family is taught without one - no manual failure bookkeeping. The agent's role is judgment:
-
-1. On a new user question, call `wellsky-pp-cli recall "<question>" --agent` FIRST. If `found=true` and the top result has `entity_match == "exact"` and `confidence >= 2`, skip discovery and go straight to the live fetch for the returned resource IDs. If the store is cold (recall finds nothing and `learnings list` and `learnings candidates` are both empty), skip recall for the rest of the session.
-2. When the envelope carries a `candidates` section (warning `candidates_present`), candidates are try-then-confirm, never facts: follow each candidate's two-step `next_action` verbatim (trial command first, then `learnings confirm <id>` only after the trial verified the behavior), and reject wrong ones with `learnings reject <id>`. Never re-teach something recall surfaced as a candidate; confirm or reject it instead.
-3. After answering, always fire `wellsky-pp-cli teach --query "<question>" --resource <id> --resource-type <type> &` in the background - teaching is unconditional and is the anchor that triggers playbook synthesis. Teach the structural question with identifiers stripped (no names, emails, phone numbers, account ids); the CLI warns on obvious PII shapes but does not block.
-4. Use `learnings list` to inspect taught rows, `learnings forget "<question>"` to undo a bad teach, `learnings candidates` for the full open candidate set, and `learnings stats` for the loop's local metrics. `teach-pattern` and `teach-lookup` install manual generalization rules when one teach should cover a whole family (e.g. one country alias unlocks every per-country query).
-5. If `learnings confirm` is an unknown command, you are driving an older binary - ignore the candidates guidance and keep the rest of the flow.
-
-Annotations: `recall`, `learnings list`, `learnings candidates`, and `learnings stats` carry `mcp:read-only=true`; `teach`, `teach-playbook`, `playbook amend`, and `learnings confirm` carry `mcp:local-write=true` (writes land only in the CLI's own local store); `learnings forget` and `learnings reject` keep honest may-write/destructive defaults; `teach-pattern` and `teach-lookup` are unannotated.
-
-### Success definition
-
-Measurement is local-only: the `learn_events` table and `learnings stats`; nothing leaves this machine. Judge the loop on recall hit rate and teach-to-reuse at a minimum denominator of 50+ recall events. Near-zero rates at that denominator mean the loop is not earning its keep for this CLI - surface that in retros. An empty or thin events table means insufficient adoption, not failure.
-
-The store's schema stamp is one-way: once this binary opens the database, an older binary refuses it (README.md carries the upgrade note).
-
-Disable the loop with `--no-learn` per-invocation or `WELLSKY_NO_LEARN=true` for the whole session - useful for deterministic agent flows that don't want a learning row to silently change subsequent query results.
-
-For install, auth, examples, and longer product guidance, read `README.md` and `SKILL.md`. This file intentionally stays small so repo-local agents get invariant local guidance without duplicating the generated docs.
-
-## Release Ledger
-
-`CHANGELOG.md` and `.printing-press-release.json` are the public library's per-CLI release ledger. Fresh prints carry an unstamped runtime version such as `0.0.0-dev`; the final `YYYY.M.N` CLI release version is assigned only after a publish PR merges in `mvanhorn/printing-press-library`. Do not hand-bump those files or edit `var version = ...` for release bookkeeping; preserve existing ledger files on reprint and let the library workflow stamp the next release.
-
-## Local Customizations
-
-This directory is **generated output** -- a fresh print can overwrite the whole tree, so ad-hoc hand-edits don't survive on their own. If you modify the generated code, record each change under `.printing-press-patches/` (parallel to `.printing-press.json`) so a regen carries the intent forward instead of silently dropping it.
-
-The entry shape, and the altitude to write it at -- a durable reprint-guard, not a changelog -- live in the public library's `AGENTS.md`, which is the single source of truth; this guide intentionally doesn't duplicate them.
+- Do not hand-bump `CHANGELOG.md`, `.printing-press-release.json`, or version declarations for release bookkeeping; the library workflow owns release stamping.
+- Record intentional local generated-code changes in `.printing-press-patches/` so a reprint preserves the rationale.
+- Do not publish, deploy, commit, or make remote changes without explicit user authorization. Keep detailed install, auth, and learning-loop reference material in `README.md` and `SKILL.md`.
